@@ -23,7 +23,7 @@ import requests
 GRAPH_SCOPES = ["Files.Read.All", "Sites.Read.All"]
 YOUTUBE_SCOPE = ["https://www.googleapis.com/auth/youtube.upload"]
 MP4_SIGNATURE = b"ftyp"
-APP_VERSION = "1.4.2"
+APP_VERSION = "1.4.3"
 DEFAULT_UPDATE_MANIFEST_URL = (
     "https://github.com/sigmundled/kvg-local-auto-yt-uploader/releases/latest/download/latest.json"
 )
@@ -999,6 +999,10 @@ def main(
         stage("downloading", detail, written / total if total else None)
 
     def downloader(item: VideoRequest) -> Path:
+        if IS_FROZEN:
+            from access_control import verify_access
+
+            verify_access()
         stage("downloading", "Starting download", 0.0)
         return download_video(item, args.download_dir, graph, args.local_video_dir, download_progress)
 
@@ -1009,6 +1013,10 @@ def main(
         return input(prompt)
 
     def uploader(item: VideoRequest, path: Path) -> str:
+        if IS_FROZEN:
+            from access_control import verify_access
+
+            verify_access()
         stage("uploading", "Uploading as private", 0.0)
         youtube = authenticate_youtube(args.client_secrets, args.youtube_token)
         video_id = upload_video(
@@ -1060,4 +1068,11 @@ if __name__ == "__main__":
         from client_app import run_client
 
         raise SystemExit(run_client())
+    from access_control import AccessPolicyError, verify_access
+
+    try:
+        verify_access()
+    except AccessPolicyError as exc:
+        print(str(exc), file=sys.stderr)
+        raise SystemExit(1) from exc
     raise SystemExit(main())

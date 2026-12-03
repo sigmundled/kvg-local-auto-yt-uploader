@@ -2,6 +2,14 @@
 
 All notable changes to Auto YouTube Uploader are listed here, newest first.
 
+## 1.4.3 - 2026-12-03
+
+- Added a fail-closed Windows network access gate that checks exact local IPv4 addresses
+  against a privately provisioned, administrator-managed policy.
+- The policy is stored in the local machine registry and is not included in the repository,
+  release package, or application logs. Access is rechecked while the client is running and
+  before client updates or video uploads.
+
 ## 1.4.2 - 2026-11-26
 
 - The main client page and activity log are scrollable, and new activity stays visible at the bottom.

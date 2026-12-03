@@ -22,6 +22,7 @@ import pystray
 from PIL import Image, ImageDraw
 
 import auto_yt
+from access_control import AccessPolicyError, verify_access
 from updater import check_update, download_update, install_update, _update_marker_path
 
 DEFAULT_INTERVAL_MINUTES = 60
@@ -316,6 +317,7 @@ class AutoYouTubeApp:
         self.interval_minutes = interval_minutes(config)
         self.next_check_at = 0.0
         self.update_check_error = False
+        self.access_check_running = False
         self.smoke = bool(os.environ.get("AUTOYT_GUI_SMOKE_MARKER"))
 
         root.title(f"Auto YouTube Uploader {auto_yt.APP_VERSION}")
@@ -333,6 +335,7 @@ class AutoYouTubeApp:
         if not self.smoke:
             self.next_check_at = time.time() + self.interval_minutes * 60
             root.after(400, self.check_now)
+            root.after(30000, self._schedule_access_check)
         root.after(150, self._process_events)
         root.after(1000, self._tick)
 
@@ -816,6 +819,36 @@ class AutoYouTubeApp:
         self._update_countdown()
         self.root.after(1000, self._tick)
 
+    def _schedule_access_check(self) -> None:
+        if self.smoke or not self.root.winfo_exists():
+            return
+        if not self.access_check_running:
+            self.access_check_running = True
+            threading.Thread(target=self._access_check_worker, daemon=True).start()
+        self.root.after(30000, self._schedule_access_check)
+
+    def _access_check_worker(self) -> None:
+        try:
+            verify_access()
+        except AccessPolicyError as exc:
+            self.events.put(("access_denied", str(exc)))
+        finally:
+            self.access_check_running = False
+
+    def _require_access(self) -> bool:
+        try:
+            verify_access()
+            return True
+        except AccessPolicyError as exc:
+            self._deny_access(str(exc))
+            return False
+
+    def _deny_access(self, reason: str) -> None:
+        self._stop_tray_icon()
+        with contextlib.suppress(tk.TclError):
+            messagebox.showerror("Access restricted", reason, parent=self.root)
+            self.root.destroy()
+
     def _update_countdown(self) -> None:
         if self.busy:
             self.countdown_bar.set(0)
@@ -866,6 +899,8 @@ class AutoYouTubeApp:
     def check_now(self) -> None:
         if self.busy:
             return
+        if not self._require_access():
+            return
         self.busy = True
         self._reset_steps()
         self._set_status("busy", "Checking")
@@ -884,9 +919,13 @@ class AutoYouTubeApp:
         output = io.StringIO()
         result: dict[str, object] = {"ok": True, "uploaded": False, "error": ""}
         try:
+            verify_access()
             with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
                 auto_yt.main(["--yes"], on_stage=self._queue_stage)
             result["uploaded"] = "Upload complete" in output.getvalue()
+        except AccessPolicyError as exc:
+            self.events.put(("access_denied", str(exc)))
+            return
         except Exception as exc:
             result = {"ok": False, "uploaded": False, "error": str(exc)}
         text = output.getvalue().strip()
@@ -899,6 +938,8 @@ class AutoYouTubeApp:
 
     def check_updates_only(self) -> None:
         if self.busy:
+            return
+        if not self._require_access():
             return
         self._log("Checking for client updates…")
         self.busy = True
@@ -1002,6 +1043,8 @@ class AutoYouTubeApp:
     def _download_available_update(self, install_after: bool) -> None:
         if not self.available_update or self.busy:
             return
+        if not self._require_access():
+            return
         self.busy = True
         self.check_button.configure(state="disabled")
         self.install_after_download = install_after
@@ -1094,6 +1137,8 @@ class AutoYouTubeApp:
 
     def _start_update_install(self, ask_confirmation: bool) -> None:
         if not self.downloaded_update or self.busy:
+            return
+        if not self._require_access():
             return
         if ask_confirmation and not messagebox.askyesno(
             "Install update",
@@ -1273,6 +1318,9 @@ class AutoYouTubeApp:
                 self._set_status("error", "Update failed")
                 self._restore_update_buttons()
                 messagebox.showerror("Could not start update", str(value), parent=self.root)
+            elif kind == "access_denied":
+                self._deny_access(str(value))
+                return
             elif kind == "exit":
                 self._stop_tray_icon()
                 self.root.destroy()
@@ -1296,6 +1344,7 @@ def run_client() -> int:
     ctk.set_default_color_theme("blue")
     root = ctk.CTk()
     try:
+        verify_access()
         config = auto_yt._read_config(auto_yt._config_path())
         if not config:
             # Keep the root visible so the first-run dialog cannot open hidden behind it.
@@ -1324,6 +1373,10 @@ def run_client() -> int:
             root.after(1500, finish_smoke_test)
         root.mainloop()
         return 0
+    except AccessPolicyError as exc:
+        messagebox.showerror("Access restricted", str(exc), parent=root)
+        root.destroy()
+        return 1
     except Exception as exc:
         messagebox.showerror("Auto YouTube Uploader", str(exc), parent=root)
         root.destroy()

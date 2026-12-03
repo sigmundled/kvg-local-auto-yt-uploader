@@ -138,6 +138,21 @@ setup, and then authenticates with their own Google/YouTube profile.
 The selected client JSON is reused, but access and refresh tokens remain separate for
 each Windows user.
 
+### Network access policy
+
+The client requires a privately provisioned Windows network policy before it will run.
+An administrator must run the included `configure_access_policy.ps1` on each authorized
+computer. It asks for local VPN IPv4 addresses in a hidden prompt and stores them in the machine registry;
+the address values are not part of this repository, the release package, or the app logs.
+Each authorized computer needs its own assigned address added to its local policy.
+
+The app checks for an exact match against the computer's local IPv4 interfaces at launch,
+periodically while open, and before workbook checks, updates, and uploads. The policy is
+fail-closed: a missing, unreadable, or invalid policy blocks access. Standard users should
+not be able to modify the administrator-provisioned policy.
+This local check is an access gate, not tamper-proof enforcement; continue to rely on
+organizational account and service permissions for security.
+
 Optional code signing: set `AUTOYT_SIGN_PFX` (and optionally `AUTOYT_SIGN_PFX_PASSWORD`
 and `AUTOYT_SIGN_TIMESTAMP_URL`) before building, and `build_exe.ps1` signs the EXE with
 `signtool` (Windows SDK required). Never commit the `.pfx` file or its password. Without

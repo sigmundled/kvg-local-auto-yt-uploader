@@ -52,6 +52,7 @@ jobs:
         shell: pwsh
         run: |
           $appDir = Join-Path $PWD "dist\AutoYouTubeUploader"
+          Copy-Item -LiteralPath "configure_access_policy.ps1" -Destination $appDir -Force
           $zipName = "AutoYouTubeUploader-$env:VERSION.zip"
           $zipPath = Join-Path $PWD "dist\$zipName"
           Add-Type -AssemblyName System.IO.Compression.FileSystem
