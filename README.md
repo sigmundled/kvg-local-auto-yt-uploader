@@ -6,7 +6,7 @@ It maps the screenshot's `Id`, `Title`, `Description`, `Tags`, `Playlist`, `Lang
 
 ## Credentials
 
-`client.json` is a placeholder for a Google Cloud OAuth **Desktop app** client JSON. Replace the `REPLACE_WITH_...` values using the downloaded Google client JSON, or replace this file with the downloaded JSON. Do not put an access or refresh token here; the script obtains a token through local sign-in and stores it in the ignored `token.json`.
+`client.json` is a placeholder for a Google Cloud OAuth **Desktop app** client JSON. Replace the `REPLACE_WITH_...` values using the downloaded Google client JSON, or replace this file with the downloaded JSON. Desktop apps are public OAuth clients and cannot keep the JSON's `client_secret` confidential; it is not an access-control secret. Do not put an access or refresh token here; the script obtains a token through local sign-in and stores it under `%LOCALAPPDATA%\AutoYouTubeUploader`.
 
 The previously exposed Google OAuth should be revoked/rotated, not reused. Never send OAuth credentials or tokens in chat.
 
@@ -130,28 +130,15 @@ Running `python auto_yt.py` or the EXE with no arguments opens the client window
 arguments runs the command-line interface instead.
 
 Distribute the release ZIP from the GitHub Releases page of this repository (see
-[Client updates](#client-updates)), together with the authorized Google Desktop OAuth
-`client.json`. Keep that JSON outside the application folder and do not publish it.
+[Client updates](#client-updates)) and provide the Google Desktop OAuth `client.json`
+separately through your approved channel. Keep the JSON outside source control and release
+bundles to avoid accidental publication, but do not treat its `client_secret` as a password
+or access-control mechanism.
 Each colleague unzips the folder to a writable location,
 starts `AutoYouTubeUploader.exe` from there, selects the client JSON during first-run
 setup, and then authenticates with their own Google/YouTube profile.
-The selected client JSON is reused, but access and refresh tokens remain separate for
-each Windows user.
-
-### Network access policy
-
-The client requires a privately provisioned Windows network policy before it will run.
-An administrator must run the included `configure_access_policy.ps1` on each authorized
-computer. It asks for local VPN IPv4 addresses in a hidden prompt and stores them in the machine registry;
-the address values are not part of this repository, the release package, or the app logs.
-Each authorized computer needs its own assigned address added to its local policy.
-
-The app checks for an exact match against the computer's local IPv4 interfaces at launch,
-periodically while open, and before workbook checks, updates, and uploads. The policy is
-fail-closed: a missing, unreadable, or invalid policy blocks access. Standard users should
-not be able to modify the administrator-provisioned policy.
-This local check is an access gate, not tamper-proof enforcement; continue to rely on
-organizational account and service permissions for security.
+The selected client JSON is reused, but each user's access and refresh tokens are separate
+and sensitive; they remain in that user's local application data.
 
 Optional code signing: set `AUTOYT_SIGN_PFX` (and optionally `AUTOYT_SIGN_PFX_PASSWORD`
 and `AUTOYT_SIGN_TIMESTAMP_URL`) before building, and `build_exe.ps1` signs the EXE with

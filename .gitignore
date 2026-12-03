@@ -10,4 +10,3 @@ build/
 dist/
 *.spec
 config.json
-access_policy.json

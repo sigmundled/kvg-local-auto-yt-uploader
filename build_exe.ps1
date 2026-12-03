@@ -40,9 +40,6 @@ if (-not (Test-Path -LiteralPath $Executable -PathType Leaf)) {
     throw "Expected executable was not created: $Executable"
 }
 
-Copy-Item -LiteralPath (Join-Path $ProjectRoot "configure_access_policy.ps1") `
-    -Destination (Split-Path -Parent $Executable) -Force
-
 Write-Host "Built $Executable"
 
 $SignPfx = $env:AUTOYT_SIGN_PFX
